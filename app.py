@@ -109,6 +109,23 @@ def handle_webhook():
                 if os.path.exists(os.path.join(repo_path, ".git")):
                     # If a git repository exists, perform git pull
                     os.chdir(repo_path)
+                    
+                    # Check for local changes
+                    status_result = subprocess.run(["sudo", "-u", repo_user, "git", "status", "--porcelain"], capture_output=True, text=True)
+                    has_local_changes = bool(status_result.stdout.strip())
+                    
+                    push_local = repo_config.get("PUSH_ON_LOCAL_CHANGES", True)
+                    
+                    if has_local_changes and not push_local:
+                        error_msg = f"Local changes detected in {repo_config['repo_name']} ({repo_config['branch']}) at {repo_path}, but PUSH_ON_LOCAL_CHANGES is set to false. Aborting update."
+                        logging.error(error_msg)
+                        send_discord_notification(
+                            f"Update Aborted: {repo_config['repo_name']}", 
+                            f"Local changes were detected, but automatic pushing is disabled.\nLocation: ```{repo_path}```", 
+                            color=0xff0000
+                        )
+                        return 'Local changes detected, update aborted', 200
+
                     subprocess.run(["sudo", "-u", repo_user, "git", "add", "."])
                     subprocess.run(["sudo", "-u", repo_user, "git", "commit", "-m", "Local changes"])
                     subprocess.run(["sudo", "-u", repo_user, "git", "pull", "--rebase", "--autostash", "origin", repo_config['branch']])

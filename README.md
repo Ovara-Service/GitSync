@@ -44,12 +44,13 @@ pip3 install Flask requests
                "repo_name": "your-repo-name",
                "branch": "main",
                "path": "/path/to/local/folder",
-               "user": "bbrp"
+               "user": "bbrp",
+               "PUSH_ON_LOCAL_CHANGES": true
            }
        ]
    }
    ```
-   *Note: `PORT` defines the Flask port (default: 5000). `AUTO_UPDATE` enables/disables the `git pull` on startup. `DEFAULT_USER` is the default Linux user for Git operations if no specific `user` is specified in the repo object.*
+   *Note: `PORT` defines the Flask port (default: 5000). `AUTO_UPDATE` enables/disables the `git pull` on startup. `DEFAULT_USER` is the default Linux user for Git operations if no specific `user` is specified in the repo object. `PUSH_ON_LOCAL_CHANGES` (optional, default: true) determines whether local changes should be automatically committed and pushed (true) or if the update should be aborted with an error message (false).*
 
 3. **Secrets (`secrets.json`):**
    Create a `secrets.json` in the `config/` directory (based on `secrets.json.example`).
