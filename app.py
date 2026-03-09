@@ -15,6 +15,27 @@ file_handler.setLevel(logging.INFO)
 file_handler.setFormatter(logging.Formatter('%(asctime)s - %(levelname)s - %(message)s'))
 logging.getLogger('').addHandler(file_handler)
 
+import sys
+
+def load_config():
+    # Determine the script's directory to find the config folder
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    config_path = os.path.join(base_dir, 'config', 'config.json')
+
+    try:
+        with open(config_path, 'r') as config_file:
+            return json.load(config_file)
+    except FileNotFoundError:
+        logging.error(f'Configuration file {config_path} not found. Aborting.')
+    except json.JSONDecodeError:
+        logging.error(f'Error parsing configuration file {config_path}. Check the format. Aborting.')
+    except PermissionError:
+        logging.error(f'No permission to read configuration file {config_path}. Aborting.')
+    except Exception as e:
+        logging.error(f'An unexpected error occurred while loading config: {str(e)}. Aborting.')
+
+    sys.exit(1)
+
 CONFIG = load_config()
 
 if CONFIG:
@@ -33,40 +54,26 @@ def load_version():
     except FileNotFoundError:
         return "Unknown"
 
-def load_config(retry_delay=5, max_retries=3):
-    # Determine the script's directory to find the config folder
-    base_dir = os.path.dirname(os.path.abspath(__file__))
-    config_path = os.path.join(base_dir, 'config', 'config.json')
-    current_attempt = 0
-
-    while current_attempt < max_retries:
-        try:
-            with open(config_path, 'r') as config_file:
-                return json.load(config_file)
-        except FileNotFoundError:
-            logging.error(f'Configuration file {config_path} not found.')
-        except json.JSONDecodeError:
-            logging.error(f'Error parsing configuration file {config_path}. Check the format.')
-        except PermissionError:
-            logging.error(f'No permission to read configuration file {config_path}.')
-        except Exception as e:
-            logging.error(f'An unexpected error occurred: {str(e)}')
-
-        logging.info(f'Attempting to reload configuration in {retry_delay} seconds...')
-        time.sleep(retry_delay)
-        current_attempt += 1
-
-    logging.error(f'Could not load configuration file after {max_retries} attempts.')
-    return None
-
 
 
 # Determine the script's directory for secrets.json
 base_dir = os.path.dirname(os.path.abspath(__file__))
 secrets_path = os.path.join(base_dir, 'config', 'secrets.json')
 
-with open(secrets_path, 'r') as file:
-    SECRETS = json.load(file)
+def load_secrets(path):
+    try:
+        with open(path, 'r') as file:
+            return json.load(file)
+    except FileNotFoundError:
+        logging.error(f'Secrets file {path} not found. Aborting.')
+    except json.JSONDecodeError:
+        logging.error(f'Error parsing secrets file {path}. Check the format. Aborting.')
+    except Exception as e:
+        logging.error(f'An unexpected error occurred while loading secrets: {str(e)}. Aborting.')
+    
+    sys.exit(1)
+
+SECRETS = load_secrets(secrets_path)
 
 GITHUB_SECRET = SECRETS["GITHUB_SECRET"]
 GITHUB_PAT = SECRETS["GITHUB_PAT"]
@@ -74,9 +81,9 @@ DISCORD_WEBHOOK = SECRETS["DISCORD_WEBHOOK"]
 
 @app.route('/webhook', methods=['POST'])
 def handle_webhook():
-    CONFIG = load_config()  # Reload configuration on every webhook call
-    if CONFIG is None:
-        return 'Failed to load configuration', 500
+    # Attempt to reload configuration; load_config will exit the script if it fails
+    current_config = load_config() 
+    
     # Check the signature header
     payload_body = request.data
     payload = request.get_json()
@@ -89,12 +96,12 @@ def handle_webhook():
     if 'repository' in payload and 'name' in payload['repository'] and 'ref' in payload:
         print(f"Received request for repository: {payload['repository']['name']} and branch: {payload['ref']}")
 
-        for repo_config in CONFIG["REPOS"]:
+        for repo_config in current_config["REPOS"]:
             if (payload['repository']['name'] == repo_config['repo_name'] and 
                 payload['ref'] == f"refs/heads/{repo_config['branch']}"):
 				
                 repo_path = repo_config['path']
-                repo_user = repo_config.get('user', CONFIG.get("DEFAULT_USER", "bbrp"))
+                repo_user = repo_config.get('user', current_config.get("DEFAULT_USER", "bbrp"))
                 
                 print(f"Repository and branch match the configuration. Updating {repo_path} with user {repo_user} ...")
                 
