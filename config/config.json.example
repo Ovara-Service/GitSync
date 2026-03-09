@@ -1,0 +1,14 @@
+{
+    "PORT": 5000,
+    "AUTO_UPDATE": true,
+    "DEFAULT_USER": "syncuser",
+    "REPOS": [
+        {
+            "repo_name": "your_repository_name",
+            "branch": "master",
+            "path": "/home/syncuser/path/to/your_repository",
+            "user": "syncuser"
+        }
+    ]
+}
+
